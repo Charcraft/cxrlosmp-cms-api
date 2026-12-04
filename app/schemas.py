@@ -200,14 +200,11 @@ class ArchiveOut(BaseModel):
 
 class MetricsOut(BaseModel):
     document_id: str
-    metric_reference_id: str
     views_total: int
     unique_visitors: int
-    avg_dwell_time_sec: int
-    bounce_rate_bp: int
-    conversion_rate_bp: int
-    ad_impressions: int
-    post_lifecycle_stage: str
+    median_dwell_time_sec: int | None
+    first_view_at: str | None
+    top_sources: list[dict[str, Any]]
 
 
 # ---------- Projects (negocios y proyectos) ----------
@@ -251,3 +248,4 @@ class DashboardOut(BaseModel):
     projects_by_status: dict[str, int]
     featured_projects: int
     recent: list[DocumentSummary]
+    attention: list[dict[str, str]]

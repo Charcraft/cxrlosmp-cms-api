@@ -3,17 +3,21 @@
 Administra la landing profesional, el blog personal y los negocios/proyectos.
 No sirve contenido al público: el pipeline estático lee /pipeline/snapshot y compila los sitios.
 """
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.routing import Route
 
+from app import mcp_server
 from app.config import settings
 from app.db import Base, SessionLocal, engine
-from app.routers import documents, projects, system, templates
+from app.routers import agent, business, documents, projects, public, system, templates
 from app.seed import seed_if_empty
+from app.services import monitor
 
 
 @asynccontextmanager
@@ -21,12 +25,16 @@ async def lifespan(_: FastAPI):
     Base.metadata.create_all(engine)
     with SessionLocal() as db:
         seed_if_empty(db)
-    yield
+    watcher = asyncio.create_task(monitor.loop()) if settings.monitor_minutes else None
+    async with mcp_server.endpoint.new_manager().run():
+        yield
+    if watcher:
+        watcher.cancel()
 
 
 app = FastAPI(
     title="CXRLOSMP CMS — cms-core-api",
-    version="1.0.0",
+    version="1.1.0",
     summary="Plantillas, documentos por bloques, ciclo editorial, negocios y proyectos.",
     lifespan=lifespan,
     openapi_tags=[
@@ -36,7 +44,10 @@ app = FastAPI(
         {"name": "Documentos", "description": "Blog, landing y CV: lienzo por bloques y ciclo editorial."},
         {"name": "Negocios y proyectos", "description": "Lo que construyes y despliegas; la landing muestra los destacados."},
         {"name": "Pipeline estático", "description": "Lectura de publicaciones para compilar los sitios (token de servicio)."},
-        {"name": "Simulador de vecinos", "description": "Servicio analítico simulado para desarrollo."},
+        {"name": "Estadísticas y negocio", "description": "Dinero, visitas, sitios y tareas. Solo datos registrados o medidos."},
+        {"name": "Integraciones", "description": "Un negocio conectado entrega sus pagos y pedidos (token de integración)."},
+        {"name": "Medición", "description": "Visitas sin cookies."},
+        {"name": "Agente y MCP", "description": "Agente de la consola, llaves para clientes MCP y bitácora. El servidor MCP está en /mcp."},
         {"name": "Sistema", "description": "Salud del servicio."},
     ],
 )
@@ -45,7 +56,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
     allow_credentials=False,
-    allow_methods=["GET", "POST", "PUT", "DELETE"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
 )
 
@@ -60,5 +71,6 @@ async def validation_handler(_: Request, exc: RequestValidationError):
     return JSONResponse({"detail": "; ".join(messages)}, status_code=422)
 
 
-for module in (system, templates, documents, projects):
-    app.include_router(module.router)
+for router in (system.router, templates.router, documents.router, projects.router, business.router, business.ingest_router, public.router, agent.router):
+    app.include_router(router)
+app.router.routes.append(Route("/mcp", endpoint=mcp_server.endpoint))

@@ -1,4 +1,4 @@
-"""Sesión del administrador, panel, instantánea para el pipeline y simulador del vecino analítico."""
+"""Sesión del administrador, panel e instantánea para el pipeline."""
 from collections import Counter
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -12,7 +12,7 @@ from app.routers.projects import project_out
 from app.schemas import DashboardOut, LoginIn, TokenOut
 from app.security import create_token, require_admin, require_build_token, verify_admin
 from app.services.documents import to_summary
-from app.services.neighbors import simulated_metrics
+from app.services.insights import attention
 
 router = APIRouter()
 
@@ -47,6 +47,7 @@ def dashboard(db: Session = Depends(get_db)):
         "projects_by_status": dict(Counter(p.status for p in projects)),
         "featured_projects": sum(1 for p in projects if p.featured_on_landing),
         "recent": [to_summary(d) for d in recent],
+        "attention": attention(db),
     }
 
 
@@ -72,9 +73,3 @@ def pipeline_snapshot(db: Session = Depends(get_db)):
         ],
         "projects": [project_out(p) for p in featured],
     }
-
-
-@router.get("/_vecinos/analytics/documents/{document_id}", tags=["Simulador de vecinos"],
-            summary="Simulador del servicio analítico (solo desarrollo)")
-def analytics_stub(document_id: str):
-    return simulated_metrics(document_id, None)

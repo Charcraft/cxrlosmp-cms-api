@@ -1,6 +1,6 @@
 # CXRLOSMP CMS · API (`cms-core-api`)
 
-API del CMS personal de Carlos Martínez (CXRLOSMP). Administra la **landing**, el **blog personal** (estilo chat SNS de Persona 5 Royal) y el registro de **negocios y proyectos**.
+API del CMS personal de Carlos Martínez (CXRLOSMP). Administra la **landing**, el **blog personal** (estilo chat SNS de Persona 5 Royal) y los **negocios y proyectos**: dinero, visitas, sitios y tareas. Se maneja desde la consola, con un agente o por **MCP**.
 
 > El CMS **no sirve contenido al público**. Solo guarda, revisa y aprueba. Cuando algo se publica, avisa a un pipeline que compila el blog y la landing como sitios estáticos.
 
@@ -18,8 +18,8 @@ API del CMS personal de Carlos Martínez (CXRLOSMP). Administra la **landing**, 
 | Datos | SQLAlchemy 2.1 · SQLite en local, PostgreSQL en producción (`DATABASE_URL`) |
 | Contratos | Pydantic 2 |
 | Seguridad | JWT HS256 (PyJWT) para el administrador, bcrypt, tokens de servicio para pipeline y agente |
-| Vecinos | httpx (hook del pipeline, servicio analítico) |
-| Pruebas | pytest (13 pruebas de contrato) |
+| Agente y MCP | SDK oficial `mcp` 2.3 (Streamable HTTP) · Ollama o cualquier API compatible con OpenAI |
+| Pruebas | pytest (25 pruebas) |
 
 ## Correr en local
 
@@ -31,7 +31,7 @@ uvicorn app.main:app --reload --port 8000
 ```
 
 - Swagger: http://localhost:8000/docs
-- Al iniciar crea las tablas y carga datos de ejemplo (plantillas, landing, 3 entradas y 8 proyectos).
+- Al iniciar crea las tablas y carga el contenido inicial (plantillas, landing, 3 entradas y 8 proyectos).
 - Sin `ADMIN_PASSWORD_HASH`, el acceso local es `admin@cxrlosmp.dev` / `admin-local`. En producción genera un hash con `python -m app.security hash "tu-contraseña"`.
 
 Pruebas:
@@ -50,7 +50,12 @@ pytest -q
 | `BUILD_TOKEN` | Token del pipeline estático para leer la instantánea |
 | `AGENT_TOKEN` | Token del agente experto para el callback de revisión |
 | `PIPELINE_HOOK_URL` | Webhook del pipeline (Vercel/Netlify deploy hook). Vacío = no se llama |
-| `METRICS_SERVICE_URL` | Servicio analítico vecino. Vacío = simulador local |
+| `INGEST_TOKEN` | Token con el que un negocio conectado entrega sus datos. Vacío = desactivado |
+| `CMS_TIMEZONE` | Zona horaria de las estadísticas (`America/Mexico_City`) |
+| `MONITOR_MINUTES` | Cada cuánto se revisan los sitios y GitHub. `0` = apagado |
+| `AGENT_PROVIDER` | `ollama`, `openai` (API compatible) o vacío para apagar el agente de la consola |
+| `AGENT_MODEL`, `AGENT_BASE_URL`, `AGENT_API_KEY` | Modelo, dirección (con `/v1/` al final si es `openai`) y llave |
+| `AGENT_UDS`, `AGENT_NUM_CTX` | Solo Ollama: socket Unix para llegar al modelo y tamaño de contexto |
 | `CORS_ORIGINS` | Orígenes permitidos de la consola, separados por coma |
 
 ## Despliegue
@@ -72,6 +77,14 @@ Antes hay que crear tres archivos en `deploy/` (están fuera de git):
 | `api.env` | Las de la tabla anterior, con `DATABASE_URL=postgresql://cms:…@db:5432/cms` y `PIPELINE_HOOK_URL=http://builder:3000/hook`. El hash bcrypt va entre comillas simples. |
 | `builder.env` | `CMS_API_URL=http://api:8000`, `BUILD_TOKEN`, `VITE_BASE=/cms/`, `VITE_API_URL=/cms` |
 
+Servicios del usuario en el servidor (`deploy/systemd/`, se enlazan en `~/.config/systemd/user/`):
+
+| Unidad | Para qué |
+| --- | --- |
+| `cms-ollama.socket` | Deja que el contenedor use el modelo local por un socket, sin abrir Ollama a la red |
+| `cms-relevo.timer` | Sincroniza Relevo cada 10 minutos (`sync_relevo.py`; necesita `sync.env` con `INGEST_TOKEN`) |
+| `cms-backup.timer` | Respaldo diario de la base en `~/cxrlosmp-cms/respaldos` (conserva 14) |
+
 nginx escucha solo en `127.0.0.1:8790`; el HTTPS público lo pone Tailscale Funnel en la ruta `/cms`. Para actualizar: `git pull` en ambos repositorios y `docker compose up -d --build`.
 
 ## Modelo
@@ -83,6 +96,21 @@ nginx escucha solo en `127.0.0.1:8790`; el HTTPS público lo pone Tailscale Funn
 Bloques: `HEADING`, `PARAGRAPH`, `CODE`, `IMAGE` (alt obligatorio), `QUOTE`, `LIST`, `SECTION`.
 
 **Project** (extensión propia): negocios y proyectos que se muestran en la landing. `kind` (`NEGOCIO`/`PROYECTO`), `status` (`IDEA`, `EN_DESARROLLO`, `DESPLEGADO`, `PAUSADO`), `url`, `repo_url`, `stack[]`, `featured_on_landing`.
+
+**Movement**, **Order**, **Visit**, **SiteCheck**, **RepoActivity**: ingresos y gastos, pedidos, visitas, revisiones de sitios y commits. **Task**: pendientes. **ApiToken** y **Activity**: llaves MCP (solo su huella) y bitácora de cambios.
+
+### Estadísticas: de dónde sale cada dato
+
+No hay cifras simuladas. Si falta un dato, la API devuelve `null` o una lista vacía y la consola lo dice.
+
+| Dato | Origen |
+| --- | --- |
+| Ingresos y gastos | Capturados en la consola, aprobados al agente o entregados por un negocio conectado |
+| Pedidos, por cobrar, tiempo de entrega | Negocio conectado. Se guarda servicio, estado, precio y fechas; nunca datos de clientes |
+| Visitas | Medición propia sin cookies. Guarda una huella que cambia cada día, no la IP; respeta DNT/GPC y descarta bots |
+| Disponibilidad | Petición real a cada `url` de proyecto |
+| Commits | API pública de GitHub |
+| Tiempo de lectura de una entrada | Palabras entre 200 por minuto |
 
 ### Ciclo editorial
 
@@ -123,10 +151,20 @@ Todos bajo `/api/v1` salvo `/health`. Autenticación: `Authorization: Bearer <to
 | POST | `/documents/{id}/review-report` | agente | Callback con observaciones |
 | POST | `/documents/{id}/publish` | admin | Congela plantilla y avisa al pipeline · `Idempotency-Key` |
 | POST | `/documents/{id}/archive` | admin | Archiva · `Idempotency-Key` |
-| GET | `/documents/{id}/metrics` | admin | Pasamanos al servicio analítico (504 si no responde en 15 s) |
+| GET | `/documents/{id}/metrics` | admin | Visitas medidas de la entrada |
 | WS | `/documents/{id}/live-preview?token=` | admin | Sincroniza la vista previa; latido cada 30 s |
 | GET/POST | `/projects` | admin | Listar / registrar negocio o proyecto |
 | GET/PUT/DELETE | `/projects/{id}` | admin | Leer / actualizar / eliminar |
+| GET | `/insights/business` · `/insights/traffic` · `/insights/sites` | admin | Dinero, visitas, sitios y código. `days` de 7 a 730 |
+| POST | `/insights/sites/check` | admin | Revisar los sitios ahora |
+| GET/POST/DELETE | `/movements` | admin | Ingresos y gastos |
+| GET/POST/PATCH/DELETE | `/tasks` | admin | Tareas |
+| GET | `/agent` · POST `/agent/chat` | admin | Agente de la consola (respuesta NDJSON) |
+| GET/POST/DELETE | `/tokens` | admin | Llaves MCP |
+| GET | `/activity` · `/export` | admin | Bitácora y respaldo en JSON |
+| POST | `/ingest/{slug}` | integración | Estado completo de un negocio; reemplaza al anterior |
+| POST | `/public/visit` | — | Registrar una visita desde un sitio propio |
+| POST | `/mcp` (sin `/api/v1`) | llave MCP | Servidor MCP |
 | GET | `/pipeline/snapshot` | build | Publicaciones + proyectos destacados para compilar los sitios |
 
 ### Paginación
@@ -145,7 +183,7 @@ Las mutaciones críticas aceptan `Idempotency-Key`. Si el cliente reintenta con 
 | 404 | El recurso no existe |
 | 409 | Transición inválida del ciclo, slug repetido, publicar con observaciones sin confirmar, editar algo archivado |
 | 422 | Validación: slug, título, contrato de metadatos, bloque sin `alt`, plantilla de otro tipo |
-| 504 | El servicio analítico no respondió a tiempo |
+| 503 | El agente no tiene un modelo configurado |
 
 Cuerpo: `{ "detail": "mensaje legible" }` (o lista de campos en 422).
 
@@ -160,13 +198,30 @@ curl -X POST localhost:8000/api/v1/documents/$ID/publish \
   -H "Content-Type: application/json" -d '{"override_review_warnings": false}'
 ```
 
+## Agente y MCP
+
+Los dos usan el mismo registro de 20 herramientas (`app/services/tools.py`), que a su vez llama a las mismas funciones que la API. Un agente no puede saltarse una regla de la consola.
+
+| Permiso | Alcance |
+| --- | --- |
+| `lectura` | Consultar contenido, dinero, visitas, sitios y tareas |
+| `edicion` | Además, crear y editar borradores, tareas, movimientos y proyectos |
+| `total` | Además, publicar, archivar, eliminar y cambiar lo publicado |
+
+- **Consola:** el agente se detiene y pide aprobación antes de publicar, archivar, eliminar, tocar algo publicado o registrar dinero.
+- **MCP:** crea una llave en *Agente y MCP → Conectar por MCP* y conéctala. Se puede revocar en cualquier momento.
+
+```bash
+claude mcp add --scope user --transport http cms-cxrlosmp https://TU-SERVIDOR/cms/mcp --header "Authorization: Bearer cms_…"
+```
+
 ## Servicios vecinos
 
 | Vecino | Cómo se integra | En local |
 | --- | --- | --- |
 | Pipeline estático | `POST PIPELINE_HOOK_URL` al publicar/editar/archivar; luego lee `/pipeline/snapshot` con `BUILD_TOKEN` | El script `npm run sync` del frontend hace de pipeline |
 | Agente experto de revisión | Recibe el documento y responde en `/review-report` con `AGENT_TOKEN` | Revisor determinista local (`app/services/review_agent.py`): erratas, espacios dobles, palabras repetidas, párrafos largos, imágenes sin alt, saltos de encabezado |
-| Servicio analítico | `GET METRICS_SERVICE_URL/documents/{id}` con 15 s de límite | Simulador determinista en `/_vecinos/analytics` |
+| Negocio conectado | `POST /ingest/{slug}` con `INGEST_TOKEN` | Opcional |
 
 ## Estructura
 
@@ -182,5 +237,5 @@ app/
   routers/           templates, documents, projects, system
   services/          documentos, agente de revisión, vecinos
 tests/test_api.py    13 pruebas del contrato
-docs/                openapi.json, ARQUITECTURA.md, documentacion-api.pdf
+docs/                openapi.json, ARQUITECTURA.md, documentacion-api.pdf (entrega escolar de la versión 1.0)
 ```

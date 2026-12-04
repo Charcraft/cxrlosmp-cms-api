@@ -13,7 +13,11 @@ flowchart LR
   P --> L[Landing estática]
   API -- revisar --> R[Agente experto]
   R -- AGENT_TOKEN · /review-report --> API
-  API -- métricas, 15 s --> M[Servicio analítico]
+  R[Negocio conectado: Relevo] -- cifras cada 10 min --> API
+  B2[Lectores del blog] -- visita sin cookies --> API
+  AG[Agente de la consola] --> H[Registro de herramientas]
+  MCP[Clientes MCP] -- llave con permiso --> H
+  H --> API
   V((Visitantes)) --> B
   V --> L
 ```
@@ -49,4 +53,7 @@ sequenceDiagram
 | Idempotency-Key | Un reintento de red no publica dos veces ni dispara dos compilaciones |
 | Sitios estáticos | Rápidos, baratos y sin exponer la base de datos |
 | Projects como recurso propio | La landing muestra negocios y proyectos sin escribirlos como bloques |
-| Revisor y analítica locales | Sustituyen a los servicios vecinos mientras no existan; la interfaz es la misma |
+| Revisor local | Sustituye al agente de revisión externo mientras no exista; la interfaz es la misma |
+| Un solo registro de herramientas | El agente y MCP comparten herramientas, validación y bitácora |
+| Aprobación en la consola | Publicar, eliminar o registrar dinero espera el visto bueno; el modelo no decide solo |
+| Estadísticas sin relleno | Sin dato se devuelve `null`. La integración entrega el estado completo, así no quedan copias viejas |

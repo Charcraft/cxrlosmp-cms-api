@@ -6,7 +6,10 @@ _tmp = tempfile.mkdtemp()
 os.environ["DATABASE_URL"] = f"sqlite:///{_tmp}/test.db"
 os.environ["ADMIN_PASSWORD_HASH"] = ""
 os.environ["PIPELINE_HOOK_URL"] = ""
-os.environ["METRICS_SERVICE_URL"] = ""
+os.environ["MONITOR_MINUTES"] = "0"
+os.environ["INGEST_TOKEN"] = "token-de-prueba"
+os.environ["AGENT_PROVIDER"] = "openai"
+os.environ["AGENT_MODEL"] = "modelo-de-prueba"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -106,9 +109,9 @@ def test_ciclo_completo_y_invariantes(client):
     assert client.put(f"/api/v1/documents/{doc}", json=full).status_code == 409
     assert client.post(f"/api/v1/documents/{doc}/submit-review").status_code == 409
     assert client.delete(f"/api/v1/documents/{doc}").status_code == 409
-    # métricas sí
-    m = client.get(f"/api/v1/documents/{doc}/metrics")
-    assert m.status_code == 200 and m.json()["views_total"] >= 0
+    # sin visitas medidas no hay cifras
+    m = client.get(f"/api/v1/documents/{doc}/metrics").json()
+    assert m["views_total"] == 0 and m["median_dwell_time_sec"] is None and m["first_view_at"] is None
     # archivado: terminal
     assert client.post(f"/api/v1/documents/{doc}/archive").json()["status"] == "ARCHIVADO"
     assert client.put(f"/api/v1/documents/{doc}", json=full).status_code == 409

@@ -20,6 +20,8 @@ services:
     build: ../
     env_file: api.env
     environment: { UVICORN_ROOT_PATH: /cms }
+    # Socket del modelo local (ver cms-ollama.socket). Vacío si el agente usa otro proveedor.
+    volumes: ["./run:/run/cms:ro"]
     mem_limit: 384m
     depends_on: { db: { condition: service_healthy } }
     healthcheck:

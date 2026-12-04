@@ -15,13 +15,14 @@ from app.config import settings
 from app.db import SessionLocal, get_db
 from app.idempotency import run_idempotent
 from app.ids import iso, now_utc, uuid7
-from app.models import Document, DocStatus, Template
+from app.models import ContentType, Document, DocStatus, Template
 from app.schemas import (
     ArchiveOut, CanvasBlockIn, DocumentCreate, DocumentCreated, DocumentOut, DocumentPage, DocumentUpdate,
     DocumentUpdated, MetricsOut, PublishIn, PublishOut, ReviewReportIn, ReviewReportOut, ReviewSubmitted,
 )
 from app.security import require_admin, require_agent_token
-from app.services import neighbors, review_agent
+from app.services import insights, neighbors, review_agent
+from app.services.text import reading_minutes
 from app.services.documents import contract_violations, freeze, has_text, normalize_blocks, to_out, to_summary
 
 router = APIRouter(prefix="/api/v1/documents", tags=["Documentos"])
@@ -49,6 +50,14 @@ def _slug_taken(db: Session, slug: str, except_id: str | None = None) -> bool:
     if except_id:
         q = q.where(Document.document_id != except_id)
     return db.scalar(q) is not None
+
+
+def _with_reading_time(content_type: str, values: dict | None, blocks: list[dict]) -> dict:
+    """El tiempo de lectura del blog se cuenta de las palabras; no se captura a mano."""
+    values = dict(values or {})
+    if content_type == ContentType.DEV_BLOG:
+        values["reading_time"] = reading_minutes(blocks)
+    return values
 
 
 def _editable_or_409(doc: Document) -> None:
@@ -91,14 +100,15 @@ def create_document(
         if _slug_taken(db, body.slug):
             raise HTTPException(409, "Ese slug ya está registrado.")
         _check_template(db, body.template_id, body.content_type.value)
+        blocks = normalize_blocks(body.canvas_blocks)
         doc = Document(
             title=body.title.strip(),
             slug=body.slug,
             content_type=body.content_type.value,
             status=DocStatus.BORRADOR,
             template_id=body.template_id,
-            metadata_values=body.metadata_values or {},
-            canvas_blocks=normalize_blocks(body.canvas_blocks),
+            metadata_values=_with_reading_time(body.content_type.value, body.metadata_values, blocks),
+            canvas_blocks=blocks,
             updated_at=now_utc(),
         )
         db.add(doc)
@@ -134,8 +144,8 @@ def update_document(document_id: str, body: DocumentUpdate, db: Session = Depend
 
     doc.title = body.title.strip()
     doc.slug = body.slug
-    doc.metadata_values = body.metadata_values or {}
     doc.canvas_blocks = normalize_blocks(body.canvas_blocks)
+    doc.metadata_values = _with_reading_time(doc.content_type, body.metadata_values, doc.canvas_blocks)
     doc.updated_at = now_utc()
     if doc.status == DocStatus.EN_REVISION:
         doc.status = DocStatus.BORRADOR  # corregir hallazgos regresa el documento a borrador
@@ -253,13 +263,12 @@ def delete_document(document_id: str, db: Session = Depends(get_db)):
     return Response(status_code=204)
 
 
-@router.get("/{document_id}/metrics", response_model=MetricsOut, dependencies=admin, summary="Métricas (pasamanos)")
-def metrics(document_id: str, date_from: str | None = None, date_to: str | None = None, db: Session = Depends(get_db)):
+@router.get("/{document_id}/metrics", response_model=MetricsOut, dependencies=admin, summary="Visitas medidas de una entrada")
+def metrics(document_id: str, db: Session = Depends(get_db)):
     doc = _get(db, document_id)
     if doc.status in (DocStatus.BORRADOR, DocStatus.EN_REVISION):
         raise HTTPException(409, "Solo los documentos publicados tienen métricas.")
-    data = neighbors.fetch_metrics(doc.document_id, doc.published_at, date_from, date_to)
-    return {"document_id": doc.document_id, **data}
+    return insights.document_metrics(db, doc)
 
 
 @router.websocket("/{document_id}/live-preview")

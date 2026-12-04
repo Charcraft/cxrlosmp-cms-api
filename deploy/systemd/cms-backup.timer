@@ -1,0 +1,9 @@
+[Unit]
+Description=CMS - respaldo diario de la base
+
+[Timer]
+OnCalendar=*-*-* 10:15
+Persistent=true
+
+[Install]
+WantedBy=timers.target

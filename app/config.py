@@ -30,12 +30,22 @@ class Settings:
     build_token: str = os.getenv("BUILD_TOKEN", "dev-build-token")
     agent_token: str = os.getenv("AGENT_TOKEN", "dev-agent-token")
     pipeline_hook_url: str = os.getenv("PIPELINE_HOOK_URL", "")
-    metrics_service_url: str = os.getenv("METRICS_SERVICE_URL", "")
+    # Integraciones que entregan pagos y pedidos (POST /api/v1/ingest/{slug}). Vacío = desactivado.
+    ingest_token: str = os.getenv("INGEST_TOKEN", "")
+    timezone: str = os.getenv("CMS_TIMEZONE", "America/Mexico_City")
+    # Revisión periódica de sitios y de GitHub. 0 = apagada (pruebas).
+    monitor_minutes: int = int(os.getenv("MONITOR_MINUTES", "10"))
+    # Agente de la consola. AGENT_PROVIDER: vacío (apagado), 'ollama' u 'openai' (API compatible).
+    agent_provider: str = os.getenv("AGENT_PROVIDER", "")
+    agent_base_url: str = os.getenv("AGENT_BASE_URL", "http://localhost:11434")
+    agent_uds: str = os.getenv("AGENT_UDS", "")
+    agent_model: str = os.getenv("AGENT_MODEL", "")
+    agent_api_key: str = os.getenv("AGENT_API_KEY", "")
+    agent_num_ctx: int = int(os.getenv("AGENT_NUM_CTX", "8192"))  # solo Ollama
     cors_origins: list[str] = field(
         default_factory=lambda: [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()]
     )
     request_timeout_s: float = 10.0
-    metrics_timeout_s: float = 15.0
 
 
 settings = Settings()

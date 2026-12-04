@@ -1,0 +1,6 @@
+[Unit]
+Description=CMS - respaldo diario de la base
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh %h/cxrlosmp-cms/cms-api/deploy/backup.sh

@@ -3,7 +3,7 @@
   "info": {
     "title": "CXRLOSMP CMS — cms-core-api",
     "summary": "Plantillas, documentos por bloques, ciclo editorial, negocios y proyectos.",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "paths": {
     "/health": {
@@ -139,46 +139,6 @@
                 }
               ],
               "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/_vecinos/analytics/documents/{document_id}": {
-      "get": {
-        "tags": [
-          "Simulador de vecinos"
-        ],
-        "summary": "Simulador del servicio analítico (solo desarrollo)",
-        "operationId": "analytics_stub__vecinos_analytics_documents__document_id__get",
-        "parameters": [
-          {
-            "name": "document_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Document Id"
             }
           }
         ],
@@ -1088,7 +1048,7 @@
         "tags": [
           "Documentos"
         ],
-        "summary": "Métricas (pasamanos)",
+        "summary": "Visitas medidas de una entrada",
         "operationId": "metrics_api_v1_documents__document_id__metrics_get",
         "security": [
           {
@@ -1103,38 +1063,6 @@
             "schema": {
               "type": "string",
               "title": "Document Id"
-            }
-          },
-          {
-            "name": "date_from",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Date From"
-            }
-          },
-          {
-            "name": "date_to",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Date To"
             }
           }
         ],
@@ -1403,6 +1331,859 @@
           }
         }
       }
+    },
+    "/api/v1/insights/business": {
+      "get": {
+        "tags": [
+          "Estadísticas y negocio"
+        ],
+        "summary": "Ingresos, gastos y pedidos del periodo",
+        "operationId": "business_api_v1_insights_business_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 730,
+              "minimum": 7,
+              "default": 30,
+              "title": "Days"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/insights/traffic": {
+      "get": {
+        "tags": [
+          "Estadísticas y negocio"
+        ],
+        "summary": "Visitas medidas sin cookies",
+        "operationId": "traffic_api_v1_insights_traffic_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 730,
+              "minimum": 7,
+              "default": 30,
+              "title": "Days"
+            }
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/insights/sites": {
+      "get": {
+        "tags": [
+          "Estadísticas y negocio"
+        ],
+        "summary": "Disponibilidad de los sitios y actividad de los repositorios",
+        "operationId": "sites_api_v1_insights_sites_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/insights/sites/check": {
+      "post": {
+        "tags": [
+          "Estadísticas y negocio"
+        ],
+        "summary": "Revisar los sitios ahora",
+        "operationId": "check_now_api_v1_insights_sites_check_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/movements": {
+      "get": {
+        "tags": [
+          "Estadísticas y negocio"
+        ],
+        "summary": "Listar movimientos",
+        "operationId": "list_movements_api_v1_movements_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 200,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Estadísticas y negocio"
+        ],
+        "summary": "Registrar ingreso o gasto",
+        "operationId": "create_movement_api_v1_movements_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovementIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/movements/{movement_id}": {
+      "delete": {
+        "tags": [
+          "Estadísticas y negocio"
+        ],
+        "summary": "Eliminar movimiento capturado a mano",
+        "operationId": "delete_movement_api_v1_movements__movement_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "movement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Movement Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tasks": {
+      "get": {
+        "tags": [
+          "Estadísticas y negocio"
+        ],
+        "summary": "Listar tareas",
+        "operationId": "list_tasks_api_v1_tasks_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "done",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Done"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Estadísticas y negocio"
+        ],
+        "summary": "Crear tarea",
+        "operationId": "create_task_api_v1_tasks_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tasks/{task_id}": {
+      "patch": {
+        "tags": [
+          "Estadísticas y negocio"
+        ],
+        "summary": "Completar o reabrir tarea",
+        "operationId": "patch_task_api_v1_tasks__task_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Estadísticas y negocio"
+        ],
+        "summary": "Eliminar tarea",
+        "operationId": "delete_task_api_v1_tasks__task_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ingest/{slug}": {
+      "post": {
+        "tags": [
+          "Integraciones"
+        ],
+        "summary": "Sincronizar pagos, pedidos y visitas de un negocio",
+        "operationId": "ingest_api_v1_ingest__slug__post",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IngestIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/visit": {
+      "post": {
+        "tags": [
+          "Medición"
+        ],
+        "summary": "Registrar visita o su tiempo de lectura",
+        "operationId": "visit_api_v1_public_visit_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/api/v1/agent": {
+      "get": {
+        "tags": [
+          "Agente y MCP"
+        ],
+        "summary": "Estado del agente y sus herramientas",
+        "operationId": "agent_status_api_v1_agent_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/agent/chat": {
+      "post": {
+        "tags": [
+          "Agente y MCP"
+        ],
+        "summary": "Conversar con el agente (NDJSON, un evento por línea)",
+        "operationId": "chat_api_v1_agent_chat_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/agent/warm": {
+      "post": {
+        "tags": [
+          "Agente y MCP"
+        ],
+        "summary": "Preparar el modelo local",
+        "operationId": "warm_api_v1_agent_warm_post",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/tokens": {
+      "get": {
+        "tags": [
+          "Agente y MCP"
+        ],
+        "summary": "Listar llaves MCP",
+        "operationId": "list_tokens_api_v1_tokens_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Agente y MCP"
+        ],
+        "summary": "Crear llave MCP (solo se muestra una vez)",
+        "operationId": "create_token_api_v1_tokens_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/tokens/{token_id}": {
+      "delete": {
+        "tags": [
+          "Agente y MCP"
+        ],
+        "summary": "Revocar llave MCP",
+        "operationId": "revoke_token_api_v1_tokens__token_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "token_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/activity": {
+      "get": {
+        "tags": [
+          "Agente y MCP"
+        ],
+        "summary": "Cambios hechos por el agente y por MCP",
+        "operationId": "activity_api_v1_activity_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/export": {
+      "get": {
+        "tags": [
+          "Agente y MCP"
+        ],
+        "summary": "Descargar todo el contenido en JSON",
+        "operationId": "export_api_v1_export_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -1530,6 +2311,92 @@
         ],
         "title": "CanvasBlockOut"
       },
+      "ChatIn": {
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/ChatMessage"
+            },
+            "type": "array",
+            "maxItems": 400,
+            "minItems": 1,
+            "title": "Messages"
+          },
+          "decisions": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object",
+            "title": "Decisions",
+            "description": "id de la llamada pendiente → aprobada"
+          }
+        },
+        "type": "object",
+        "required": [
+          "messages"
+        ],
+        "title": "ChatIn"
+      },
+      "ChatMessage": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant",
+              "tool"
+            ],
+            "title": "Role"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 60000,
+            "title": "Content"
+          },
+          "tool_calls": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ToolCall"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Calls"
+          },
+          "tool_call_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Call Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "ChatMessage"
+      },
       "ContentType": {
         "type": "string",
         "enum": [
@@ -1597,6 +2464,16 @@
             },
             "type": "array",
             "title": "Recent"
+          },
+          "attention": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Attention"
           }
         },
         "type": "object",
@@ -1605,7 +2482,8 @@
           "documents_by_type",
           "projects_by_status",
           "featured_projects",
-          "recent"
+          "recent",
+          "attention"
         ],
         "title": "DashboardOut"
       },
@@ -1977,6 +2855,165 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "IngestIn": {
+        "properties": {
+          "payments": {
+            "items": {
+              "$ref": "#/components/schemas/IngestPayment"
+            },
+            "type": "array",
+            "maxItems": 20000,
+            "title": "Payments"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/IngestOrder"
+            },
+            "type": "array",
+            "maxItems": 20000,
+            "title": "Orders"
+          },
+          "visits": {
+            "items": {
+              "$ref": "#/components/schemas/IngestVisit"
+            },
+            "type": "array",
+            "maxItems": 100000,
+            "title": "Visits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "payments",
+          "orders"
+        ],
+        "title": "IngestIn",
+        "description": "Estado completo del negocio conectado. Lo que ya no venga se elimina, así nunca quedan copias viejas."
+      },
+      "IngestOrder": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Id"
+          },
+          "service": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Service"
+          },
+          "status": {
+            "type": "string",
+            "maxLength": 30,
+            "title": "Status"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "paid": {
+            "type": "number",
+            "title": "Paid",
+            "default": 0
+          },
+          "created_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Created On"
+          },
+          "delivered_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered On"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "service",
+          "status",
+          "created_on"
+        ],
+        "title": "IngestOrder"
+      },
+      "IngestPayment": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Id"
+          },
+          "amount": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Amount"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "concept": {
+            "type": "string",
+            "maxLength": 160,
+            "title": "Concept"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "amount",
+          "day",
+          "concept"
+        ],
+        "title": "IngestPayment"
+      },
+      "IngestVisit": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Id"
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 160,
+            "title": "Path"
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Source"
+          },
+          "at": {
+            "type": "number",
+            "title": "At",
+            "description": "Segundos desde 1970"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "path",
+          "source",
+          "at"
+        ],
+        "title": "IngestVisit"
+      },
       "LatestReview": {
         "properties": {
           "report_id": {
@@ -2028,10 +3065,6 @@
             "type": "string",
             "title": "Document Id"
           },
-          "metric_reference_id": {
-            "type": "string",
-            "title": "Metric Reference Id"
-          },
           "views_total": {
             "type": "integer",
             "title": "Views Total"
@@ -2040,40 +3073,93 @@
             "type": "integer",
             "title": "Unique Visitors"
           },
-          "avg_dwell_time_sec": {
-            "type": "integer",
-            "title": "Avg Dwell Time Sec"
+          "median_dwell_time_sec": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Dwell Time Sec"
           },
-          "bounce_rate_bp": {
-            "type": "integer",
-            "title": "Bounce Rate Bp"
+          "first_view_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First View At"
           },
-          "conversion_rate_bp": {
-            "type": "integer",
-            "title": "Conversion Rate Bp"
-          },
-          "ad_impressions": {
-            "type": "integer",
-            "title": "Ad Impressions"
-          },
-          "post_lifecycle_stage": {
-            "type": "string",
-            "title": "Post Lifecycle Stage"
+          "top_sources": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Top Sources"
           }
         },
         "type": "object",
         "required": [
           "document_id",
-          "metric_reference_id",
           "views_total",
           "unique_visitors",
-          "avg_dwell_time_sec",
-          "bounce_rate_bp",
-          "conversion_rate_bp",
-          "ad_impressions",
-          "post_lifecycle_stage"
+          "median_dwell_time_sec",
+          "first_view_at",
+          "top_sources"
         ],
         "title": "MetricsOut"
+      },
+      "MovementIn": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "title": "Project Id"
+          },
+          "kind": {
+            "type": "string",
+            "pattern": "^(INGRESO|GASTO)$",
+            "title": "Kind"
+          },
+          "amount": {
+            "type": "number",
+            "maximum": 10000000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Amount",
+            "description": "Pesos, con centavos"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          },
+          "concept": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 3,
+            "title": "Concept"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_id",
+          "kind",
+          "amount",
+          "concept"
+        ],
+        "title": "MovementIn"
       },
       "ProjectIn": {
         "properties": {
@@ -2419,6 +3505,57 @@
         ],
         "title": "ReviewSubmitted"
       },
+      "TaskIn": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Title"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "due": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "TaskIn"
+      },
+      "TaskPatch": {
+        "properties": {
+          "done": {
+            "type": "boolean",
+            "title": "Done"
+          }
+        },
+        "type": "object",
+        "required": [
+          "done"
+        ],
+        "title": "TaskPatch"
+      },
       "TemplateCreate": {
         "properties": {
           "name": {
@@ -2615,6 +3752,31 @@
         ],
         "title": "TemplateUpdate"
       },
+      "TokenIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 2,
+            "title": "Name"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "lectura",
+              "edicion",
+              "total"
+            ],
+            "title": "Scope",
+            "default": "edicion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "TokenIn"
+      },
       "TokenOut": {
         "properties": {
           "access_token": {
@@ -2637,6 +3799,32 @@
           "expires_in"
         ],
         "title": "TokenOut"
+      },
+      "ToolCall": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Name"
+          },
+          "args": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Args"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "args"
+        ],
+        "title": "ToolCall"
       },
       "ValidationError": {
         "properties": {
@@ -2712,8 +3900,20 @@
       "description": "Lectura de publicaciones para compilar los sitios (token de servicio)."
     },
     {
-      "name": "Simulador de vecinos",
-      "description": "Servicio analítico simulado para desarrollo."
+      "name": "Estadísticas y negocio",
+      "description": "Dinero, visitas, sitios y tareas. Solo datos registrados o medidos."
+    },
+    {
+      "name": "Integraciones",
+      "description": "Un negocio conectado entrega sus pagos y pedidos (token de integración)."
+    },
+    {
+      "name": "Medición",
+      "description": "Visitas sin cookies."
+    },
+    {
+      "name": "Agente y MCP",
+      "description": "Agente de la consola, llaves para clientes MCP y bitácora. El servidor MCP está en /mcp."
     },
     {
       "name": "Sistema",

@@ -1,12 +1,11 @@
 """Datos iniciales: plantillas, la landing, entradas del blog y mis negocios/proyectos reales."""
-from datetime import timedelta
-
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.ids import now_utc, uuid7
 from app.models import Document, DocStatus, Project, Template
 from app.services.documents import freeze
+from app.services.text import reading_minutes
 
 
 def _b(kind: str, **payload) -> dict:
@@ -68,38 +67,38 @@ def seed_if_empty(db: Session) -> None:
         ),
     )
     posts = [
-        ("Por qué mi CMS no sirve contenido al público", "cms-sin-publico", "arquitectura", 4, DocStatus.PUBLICADO, 6, _blocks(
+        ("Por qué mi CMS no sirve contenido al público", "cms-sin-publico", "arquitectura", DocStatus.PUBLICADO, _blocks(
             _b("HEADING", text="El CMS administra, no publica", level=2),
             _b("PARAGRAPH", text="Mi CMS solo guarda, revisa y aprueba contenido. Cuando publico, avisa a un pipeline que compila el blog y la landing como sitios estáticos."),
             _b("PARAGRAPH", text="Así el sitio público no depende de que la API esté despierta, y la base de datos nunca queda expuesta."),
             _b("CODE", language="http", code="POST /api/v1/documents/{id}/publish\n→ congela la plantilla\n→ avisa al pipeline estático"),
             _b("QUOTE", text="Si la API se cae, el blog sigue en pie."),
         )),
-        ("FileShifter: de un solo archivo a MVVM limpio", "fileshifter-mvvm", "android", 5, DocStatus.PUBLICADO, 2, _blocks(
+        ("FileShifter: de un solo archivo a MVVM limpio", "fileshifter-mvvm", "android", DocStatus.PUBLICADO, _blocks(
             _b("HEADING", text="Lo que pidió la revisión", level=2),
             _b("PARAGRAPH", text="Modelos y UiStates separados, cada uno en su archivo, siguiendo MVVM."),
             _b("LIST", items=["22 modelos en domain/model", "12 UiState junto a su pantalla", "Repositorios con contrato e implementación"]),
             _b("PARAGRAPH", text="El resultado: pantallas que solo dibujan, ViewModels que solo deciden y datos que no se mezclan con la vista."),
         )),
-        ("Notas sobre Idempotency-Key", "notas-idempotency-key", "api", 3, DocStatus.BORRADOR, 0, _blocks(
+        ("Notas sobre Idempotency-Key", "notas-idempotency-key", "api", DocStatus.BORRADOR, _blocks(
             _b("HEADING", text="Reintentar sin duplicar", level=2),
             _b("PARAGRAPH", text="Si la red falla después de publicar, el cliente reintenta con la misma llave y recibe la misma respuesta."),
         )),
     ]
     docs = [landing]
-    for title, slug, tag, minutes, status, days_ago, blocks in posts:
+    for title, slug, tag, status, blocks in posts:
         docs.append(Document(
             slug=slug, title=title, content_type="DEV_BLOG", template_id=blog_t.template_id, status=status,
-            metadata_values={"excerpt": blocks[1]["content_payload"].get("text", title)[:140], "reading_time": minutes, "canonical_tag": tag},
+            metadata_values={"excerpt": blocks[1]["content_payload"].get("text", title)[:140], "reading_time": reading_minutes(blocks), "canonical_tag": tag},
             canvas_blocks=blocks,
-            updated_at=now - timedelta(days=days_ago),
-            published_at=(now - timedelta(days=days_ago)) if status == DocStatus.PUBLICADO else None,
+            updated_at=now,
+            published_at=now if status == DocStatus.PUBLICADO else None,
         ))
     for doc in docs:
         db.add(doc)
     db.flush()
     landing.status = DocStatus.PUBLICADO
-    landing.published_at = now - timedelta(days=10)
+    landing.published_at = now
     landing.frozen_template = freeze(landing_t)
     for doc in docs[1:]:
         if doc.status == DocStatus.PUBLICADO:

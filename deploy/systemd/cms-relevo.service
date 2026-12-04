@@ -1,0 +1,7 @@
+[Unit]
+Description=CMS - sincroniza pagos, pedidos y visitas de Relevo
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/cxrlosmp-cms/cms-api/deploy/sync.env
+ExecStart=/usr/bin/python3 %h/cxrlosmp-cms/cms-api/deploy/sync_relevo.py

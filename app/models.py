@@ -1,8 +1,8 @@
 """Entidades persistidas (Template, Document, Project) y soporte de idempotencia."""
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 
-from sqlalchemy import JSON, Boolean, DateTime, Integer, String, Text
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -109,3 +109,124 @@ class IdempotencyRecord(Base):
     status_code: Mapped[int] = mapped_column(Integer)
     body: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+# ---------- Negocio: todo lo que se grafica sale de estas tablas, nunca de un simulador ----------
+class Movement(Base):
+    """Ingreso o gasto. `source` dice de dónde salió: 'manual', 'agente', 'mcp' o una integración."""
+
+    __tablename__ = "movements"
+    __table_args__ = (UniqueConstraint("source", "external_id"),)
+
+    movement_id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid7)
+    project_id: Mapped[str] = mapped_column(String(36), index=True)
+    kind: Mapped[str] = mapped_column(String(10))  # INGRESO | GASTO
+    amount_cents: Mapped[int] = mapped_column(Integer)
+    day: Mapped[date] = mapped_column(Date, index=True)
+    concept: Mapped[str] = mapped_column(String(160))
+    source: Mapped[str] = mapped_column(String(40), default="manual")
+    external_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+class Order(Base):
+    """Pedido de un negocio conectado. No guarda nombre, teléfono ni mensajes del cliente."""
+
+    __tablename__ = "orders"
+    __table_args__ = (UniqueConstraint("source", "external_id"),)
+
+    order_id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid7)
+    project_id: Mapped[str] = mapped_column(String(36), index=True)
+    source: Mapped[str] = mapped_column(String(40))
+    external_id: Mapped[str] = mapped_column(String(80))
+    service: Mapped[str] = mapped_column(String(60))
+    status: Mapped[str] = mapped_column(String(30))
+    price_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    paid_cents: Mapped[int] = mapped_column(Integer, default=0)
+    created_on: Mapped[date] = mapped_column(Date, index=True)
+    delivered_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+
+
+class SyncState(Base):
+    """Última vez que una integración entregó datos."""
+
+    __tablename__ = "sync_states"
+
+    source: Mapped[str] = mapped_column(String(40), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(36))
+    synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Visit(Base):
+    """Visita medida sin cookies. `visitor` es un hash que cambia cada día; no se guarda la IP."""
+
+    __tablename__ = "visits"
+
+    visit_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    site: Mapped[str] = mapped_column(String(120), index=True)  # 'blog' o el slug de un proyecto
+    path: Mapped[str] = mapped_column(String(160))
+    source: Mapped[str] = mapped_column(String(80), default="directo")
+    visitor: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True, default=now_utc)
+
+
+class SiteCheck(Base):
+    """Comprobación real de que el sitio de un proyecto responde."""
+
+    __tablename__ = "site_checks"
+
+    check_id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid7)
+    project_id: Mapped[str] = mapped_column(String(36), index=True)
+    ok: Mapped[bool] = mapped_column(Boolean)
+    status_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    error: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True, default=now_utc)
+
+
+class RepoActivity(Base):
+    """Commits por semana según la API pública de GitHub (52 semanas, la última es la actual)."""
+
+    __tablename__ = "repo_activity"
+
+    project_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    weeks: Mapped[list] = mapped_column(JSON)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Task(Base):
+    __tablename__ = "tasks"
+
+    task_id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid7)
+    title: Mapped[str] = mapped_column(String(200))
+    project_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    due: Mapped[date | None] = mapped_column(Date, nullable=True)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+# ---------- Agente y MCP ----------
+class ApiToken(Base):
+    """Llave para conectar un cliente MCP. Solo se guarda su huella SHA-256."""
+
+    __tablename__ = "api_tokens"
+
+    token_id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid7)
+    name: Mapped[str] = mapped_column(String(60))
+    scope: Mapped[str] = mapped_column(String(10))  # lectura | edicion | total
+    digest: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Activity(Base):
+    """Bitácora de lo que cambió el agente o un cliente MCP."""
+
+    __tablename__ = "activity"
+
+    activity_id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid7)
+    actor: Mapped[str] = mapped_column(String(80))
+    tool: Mapped[str] = mapped_column(String(60))
+    detail: Mapped[str] = mapped_column(String(300))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True, default=now_utc)
