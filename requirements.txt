@@ -1,0 +1,8 @@
+fastapi==0.141.1
+uvicorn[standard]==0.52.1
+SQLAlchemy==2.1.6
+pydantic==2.13.4
+PyJWT==2.13.0
+bcrypt==5.0.0
+httpx==0.28.1
+psycopg[binary]==3.2.13

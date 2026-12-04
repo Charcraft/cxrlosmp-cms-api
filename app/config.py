@@ -1,0 +1,41 @@
+"""Configuración leída de variables de entorno (ver .env.example)."""
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+def _load_dotenv() -> None:
+    """Carga un .env local sin dependencias extra. Las variables reales del sistema ganan."""
+    env = Path(__file__).resolve().parent.parent / ".env"
+    if not env.exists():
+        return
+    for line in env.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip())
+
+
+_load_dotenv()
+
+
+@dataclass(frozen=True)
+class Settings:
+    database_url: str = os.getenv("DATABASE_URL", "sqlite:///./cms.db")
+    jwt_secret: str = os.getenv("JWT_SECRET", "dev-solo-local-cambiar-por-un-secreto-largo-de-32+")
+    jwt_minutes: int = int(os.getenv("JWT_MINUTES", "480"))
+    admin_email: str = os.getenv("ADMIN_EMAIL", "admin@cxrlosmp.dev")
+    admin_password_hash: str = os.getenv("ADMIN_PASSWORD_HASH", "")
+    build_token: str = os.getenv("BUILD_TOKEN", "dev-build-token")
+    agent_token: str = os.getenv("AGENT_TOKEN", "dev-agent-token")
+    pipeline_hook_url: str = os.getenv("PIPELINE_HOOK_URL", "")
+    metrics_service_url: str = os.getenv("METRICS_SERVICE_URL", "")
+    cors_origins: list[str] = field(
+        default_factory=lambda: [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()]
+    )
+    request_timeout_s: float = 10.0
+    metrics_timeout_s: float = 15.0
+
+
+settings = Settings()
