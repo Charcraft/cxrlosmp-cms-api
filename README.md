@@ -8,6 +8,8 @@ API del CMS personal de Carlos Martínez (CXRLOSMP). Administra la **landing**, 
 - Contrato completo: [`docs/openapi.json`](docs/openapi.json) (OpenAPI 3.1) y Swagger en `/docs` con el servidor corriendo.
 - Arquitectura y flujo de datos: [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
 
+**En línea:** [documentación interactiva](https://cxrlosmpserver.tail499242.ts.net:10000/cms/docs) · [consola](https://cxrlosmpserver.tail499242.ts.net:10000/cms/) · [blog](https://cxrlosmpserver.tail499242.ts.net:10000/cms/blog/)
+
 ## Stack
 
 | Capa | Tecnología |
@@ -50,6 +52,27 @@ pytest -q
 | `PIPELINE_HOOK_URL` | Webhook del pipeline (Vercel/Netlify deploy hook). Vacío = no se llama |
 | `METRICS_SERVICE_URL` | Servicio analítico vecino. Vacío = simulador local |
 | `CORS_ORIGINS` | Orígenes permitidos de la consola, separados por coma |
+
+## Despliegue
+
+Los dos repositorios van juntos, en carpetas llamadas `cms-api` y `cms-web`:
+
+```bash
+git clone https://github.com/Charcraft/cxrlosmp-cms-api.git cms-api
+git clone https://github.com/Charcraft/cxrlosmp-cms-web.git cms-web
+cd cms-api/deploy
+docker compose up -d --build
+```
+
+Antes hay que crear tres archivos en `deploy/` (están fuera de git):
+
+| Archivo | Variables |
+| --- | --- |
+| `db.env` | `POSTGRES_USER=cms`, `POSTGRES_DB=cms`, `POSTGRES_PASSWORD` |
+| `api.env` | Las de la tabla anterior, con `DATABASE_URL=postgresql://cms:…@db:5432/cms` y `PIPELINE_HOOK_URL=http://builder:3000/hook`. El hash bcrypt va entre comillas simples. |
+| `builder.env` | `CMS_API_URL=http://api:8000`, `BUILD_TOKEN`, `VITE_BASE=/cms/`, `VITE_API_URL=/cms` |
+
+nginx escucha solo en `127.0.0.1:8790`; el HTTPS público lo pone Tailscale Funnel en la ruta `/cms`. Para actualizar: `git pull` en ambos repositorios y `docker compose up -d --build`.
 
 ## Modelo
 
