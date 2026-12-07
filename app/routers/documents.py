@@ -1,12 +1,12 @@
 """Endpoints 5-14: documentos, ciclo de vida, vista previa en tiempo real y métricas."""
 import asyncio
 import json
-from datetime import timedelta
+from datetime import timedelta, timezone
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 import jwt
@@ -15,13 +15,15 @@ from app.config import settings
 from app.db import SessionLocal, get_db
 from app.idempotency import run_idempotent
 from app.ids import iso, now_utc, uuid7
-from app.models import ContentType, Document, DocStatus, Template
+from app.models import ContentType, Document, DocStatus, DocumentVersion, Template
 from app.schemas import (
     ArchiveOut, CanvasBlockIn, DocumentCreate, DocumentCreated, DocumentOut, DocumentPage, DocumentUpdate,
     DocumentUpdated, MetricsOut, PublishIn, PublishOut, ReviewReportIn, ReviewReportOut, ReviewSubmitted,
+    ScheduleIn, VersionOut, VersionSummary,
 )
 from app.security import require_admin, require_agent_token
-from app.services import insights, neighbors, review_agent
+from app.services import insights, neighbors, publishing, review_agent
+from app.services.dates import TZ
 from app.services.text import reading_minutes
 from app.services.documents import contract_violations, freeze, has_text, normalize_blocks, to_out, to_summary
 
@@ -71,7 +73,9 @@ def _editable_or_409(doc: Document) -> None:
 def list_documents(
     content_type: str | None = None,
     status: str | None = None,
-    q: str | None = None,
+    q: str | None = Query(None, description="Busca en título y slug."),
+    tag: str | None = Query(None, description="Etiqueta principal (canonical_tag) del blog."),
+    scheduled: bool = Query(False, description="Solo los que tienen publicación programada."),
     cursor: str | None = None,
     limit: int = Query(30, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -82,10 +86,18 @@ def list_documents(
     if status:
         query = query.where(Document.status == status)
     if q:
-        query = query.where(Document.title.ilike(f"%{q}%"))
+        like = f"%{q.strip()}%"
+        query = query.where(or_(Document.title.ilike(like), Document.slug.ilike(like)))
+    if scheduled:
+        query = query.where(Document.scheduled_at.is_not(None))
     if cursor:
         query = query.where(Document.document_id < cursor)
-    rows = list(db.scalars(query.limit(limit + 1)))
+    if tag:
+        # La etiqueta vive en metadatos (JSON): se filtra aquí para funcionar igual en SQLite y PostgreSQL.
+        wanted = tag.strip().lower().lstrip("#")
+        rows = [d for d in db.scalars(query) if str((d.metadata_values or {}).get("canonical_tag", "")).strip().lower().lstrip("#") == wanted][: limit + 1]
+    else:
+        rows = list(db.scalars(query.limit(limit + 1)))
     next_cursor = rows[limit - 1].document_id if len(rows) > limit else None
     return {"items": [to_summary(d) for d in rows[:limit]], "next_cursor": next_cursor}
 
@@ -95,6 +107,7 @@ def create_document(
     body: DocumentCreate,
     db: Session = Depends(get_db),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    actor: str = Depends(require_admin),
 ):
     def action():
         if _slug_taken(db, body.slug):
@@ -113,6 +126,8 @@ def create_document(
         )
         db.add(doc)
         db.flush()
+        publishing.save_version(db, doc, "creación", actor)
+        db.flush()
         return 201, {
             "document_id": doc.document_id, "status": doc.status, "slug": doc.slug,
             "template_id": doc.template_id, "updated_at": iso(doc.updated_at),
@@ -128,7 +143,8 @@ def get_document(document_id: str, db: Session = Depends(get_db)):
 
 @router.put("/{document_id}", response_model=DocumentUpdated, dependencies=admin,
             responses={202: {"model": DocumentUpdated}}, summary="Editar lienzo y metadatos")
-def update_document(document_id: str, body: DocumentUpdate, db: Session = Depends(get_db)):
+def update_document(document_id: str, body: DocumentUpdate, db: Session = Depends(get_db),
+                    actor: str = Depends(require_admin)):
     doc = _get(db, document_id)
     _editable_or_409(doc)
     if body.slug != doc.slug and _slug_taken(db, body.slug, doc.document_id):
@@ -142,11 +158,18 @@ def update_document(document_id: str, body: DocumentUpdate, db: Session = Depend
         _check_template(db, body.template_id, doc.content_type)
         doc.template_id = body.template_id
 
+    new_blocks = normalize_blocks(body.canvas_blocks)
+    new_meta = _with_reading_time(doc.content_type, body.metadata_values, new_blocks)
+    changed = not publishing.same_content(doc, body.title.strip(), body.slug, new_meta, new_blocks)
+    if changed:
+        publishing.ensure_baseline(db, doc, actor)
     doc.title = body.title.strip()
     doc.slug = body.slug
-    doc.canvas_blocks = normalize_blocks(body.canvas_blocks)
-    doc.metadata_values = _with_reading_time(doc.content_type, body.metadata_values, doc.canvas_blocks)
+    doc.canvas_blocks = new_blocks
+    doc.metadata_values = new_meta
     doc.updated_at = now_utc()
+    if changed:
+        publishing.save_version(db, doc, "edición", actor)
     if doc.status == DocStatus.EN_REVISION:
         doc.status = DocStatus.BORRADOR  # corregir hallazgos regresa el documento a borrador
     triggered = neighbors.trigger_pipeline(doc.document_id, "published-edit") if published else False
@@ -206,26 +229,13 @@ def publish(
     body: PublishIn | None = None,
     db: Session = Depends(get_db),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    actor: str = Depends(require_admin),
 ):
     override = bool(body and body.override_review_warnings)
 
     def action():
         doc = _get(db, document_id)
-        if doc.status not in (DocStatus.BORRADOR, DocStatus.EN_REVISION):
-            raise HTTPException(409, "Solo se publica un borrador o un documento en revisión.")
-        template = db.get(Template, doc.template_id)
-        if template is None:
-            raise HTTPException(422, "La plantilla del documento ya no existe.")
-        problems = contract_violations(template.metadata_contract, doc.metadata_values)
-        if problems:
-            raise HTTPException(422, "Metadatos incompletos: " + "; ".join(problems))
-        findings = (doc.latest_review or {}).get("findings") or []
-        if findings and not override:
-            raise HTTPException(409, f"La revisión tiene {len(findings)} observaciones. Confirma para publicar de todos modos.")
-        doc.frozen_template = freeze(template)
-        doc.status = DocStatus.PUBLICADO
-        doc.published_at = doc.updated_at = now_utc()
-        triggered = neighbors.trigger_pipeline(doc.document_id, "publish")
+        triggered = publishing.publish_doc(db, doc, override, actor)
         db.flush()
         code = 202 if settings.pipeline_hook_url and not triggered else 200
         return code, {"document_id": doc.document_id, "status": doc.status,
@@ -253,12 +263,92 @@ def archive(
     return run_idempotent(db, idempotency_key, f"archive:{document_id}", timedelta(hours=24), action)
 
 
+@router.post("/{document_id}/schedule", response_model=DocumentOut, dependencies=admin, summary="Programar la publicación")
+def schedule(document_id: str, body: ScheduleIn, db: Session = Depends(get_db)):
+    """Valida ahora (contrato de metadatos y revisión) y deja que el planificador publique a la hora indicada."""
+    doc = _get(db, document_id)
+    publishing.check_publishable(db, doc, body.override_review_warnings)
+    when = body.publish_at if body.publish_at.tzinfo else body.publish_at.replace(tzinfo=TZ)
+    when = when.astimezone(timezone.utc)
+    if when <= now_utc() + timedelta(minutes=1):
+        raise HTTPException(422, "Elige una hora al menos un minuto en el futuro (o publica ahora).")
+    if when > now_utc() + timedelta(days=366):
+        raise HTTPException(422, "Solo se puede programar hasta un año adelante.")
+    doc.scheduled_at = when
+    doc.scheduled_override = body.override_review_warnings
+    db.commit()
+    return to_out(doc)
+
+
+@router.delete("/{document_id}/schedule", response_model=DocumentOut, dependencies=admin, summary="Cancelar la publicación programada")
+def unschedule(document_id: str, db: Session = Depends(get_db)):
+    doc = _get(db, document_id)
+    doc.scheduled_at = None
+    doc.scheduled_override = None
+    db.commit()
+    return to_out(doc)
+
+
+def _version_summary(v: DocumentVersion) -> dict:
+    return {"number": v.number, "reason": v.reason, "actor": v.actor, "title": v.title, "status": v.status,
+            "blocks": len(v.canvas_blocks or []), "created_at": iso(v.created_at)}
+
+
+@router.get("/{document_id}/versions", response_model=list[VersionSummary], dependencies=admin, summary="Historial de versiones")
+def versions(document_id: str, db: Session = Depends(get_db)):
+    _get(db, document_id)
+    rows = db.scalars(select(DocumentVersion).where(DocumentVersion.document_id == document_id).order_by(DocumentVersion.number.desc()))
+    return [_version_summary(v) for v in rows]
+
+
+def _version(db: Session, document_id: str, number: int) -> DocumentVersion:
+    v = db.scalar(select(DocumentVersion).where(DocumentVersion.document_id == document_id, DocumentVersion.number == number))
+    if v is None:
+        raise HTTPException(404, "Esa versión no existe.")
+    return v
+
+
+@router.get("/{document_id}/versions/{number}", response_model=VersionOut, dependencies=admin, summary="Ver una versión")
+def version(document_id: str, number: int, db: Session = Depends(get_db)):
+    v = _version(db, document_id, number)
+    return {**_version_summary(v), "slug": v.slug, "metadata_values": v.metadata_values or {}, "canvas_blocks": v.canvas_blocks}
+
+
+@router.post("/{document_id}/versions/{number}/restore", response_model=DocumentOut, dependencies=admin,
+             summary="Restaurar una versión")
+def restore(document_id: str, number: int, db: Session = Depends(get_db), actor: str = Depends(require_admin)):
+    """Copia el contenido de esa versión al documento y lo guarda como una versión nueva (no borra nada)."""
+    doc = _get(db, document_id)
+    _editable_or_409(doc)
+    v = _version(db, document_id, number)
+    if v.slug != doc.slug and _slug_taken(db, v.slug, doc.document_id):
+        raise HTTPException(409, f"No se puede restaurar: el slug «{v.slug}» ya lo usa otro documento.")
+    published = doc.status == DocStatus.PUBLICADO
+    if published:
+        problems = contract_violations(doc.frozen_template["metadata_contract"], v.metadata_values)
+        if problems:
+            raise HTTPException(422, "Esa versión no cumple el contrato de la plantilla: " + "; ".join(problems))
+    publishing.ensure_baseline(db, doc, actor)
+    doc.title, doc.slug = v.title, v.slug
+    doc.metadata_values = dict(v.metadata_values or {})
+    doc.canvas_blocks = list(v.canvas_blocks or [])
+    doc.updated_at = now_utc()
+    if doc.status == DocStatus.EN_REVISION:
+        doc.status = DocStatus.BORRADOR
+    publishing.save_version(db, doc, f"restauración de v{number}", actor)
+    if published:
+        neighbors.trigger_pipeline(doc.document_id, "restore")
+    db.commit()
+    return to_out(doc)
+
+
 @router.delete("/{document_id}", status_code=204, dependencies=admin, summary="Eliminar borrador")
 def delete_document(document_id: str, db: Session = Depends(get_db)):
     doc = _get(db, document_id)
     if doc.status in (DocStatus.PUBLICADO, DocStatus.ARCHIVADO):
         raise HTTPException(409, "Las publicaciones no se eliminan: archívalas.")
     db.delete(doc)
+    db.execute(DocumentVersion.__table__.delete().where(DocumentVersion.document_id == doc.document_id))
     db.commit()
     return Response(status_code=204)
 

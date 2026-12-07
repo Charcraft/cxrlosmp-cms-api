@@ -1,4 +1,5 @@
 """Contratos de entrada y salida (Pydantic v2). Los nombres siguen la especificación cms-core-api."""
+from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
@@ -22,6 +23,7 @@ class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
     expires_in: int
+    role: str = "admin"
 
 
 # ---------- Templates ----------
@@ -138,6 +140,7 @@ class DocumentOut(BaseModel):
     latest_review: LatestReview | None = None
     updated_at: str
     published_at: str | None = None
+    scheduled_at: str | None = None
 
 
 class DocumentSummary(BaseModel):
@@ -148,6 +151,8 @@ class DocumentSummary(BaseModel):
     status: DocStatus
     updated_at: str
     published_at: str | None = None
+    scheduled_at: str | None = None
+    tag: str | None = None
 
 
 class DocumentPage(BaseModel):
@@ -183,6 +188,44 @@ class ReviewReportOut(BaseModel):
 
 class PublishIn(BaseModel):
     override_review_warnings: bool = False
+
+
+class ScheduleIn(BaseModel):
+    publish_at: datetime = Field(description="Fecha y hora (con zona) en que se publicará sola.")
+    override_review_warnings: bool = False
+
+
+class VersionSummary(BaseModel):
+    number: int
+    reason: str
+    actor: str
+    title: str
+    status: DocStatus
+    blocks: int
+    created_at: str
+
+
+class VersionOut(VersionSummary):
+    slug: str
+    metadata_values: dict[str, Any]
+    canvas_blocks: list[dict[str, Any]]
+
+
+class MediaOut(BaseModel):
+    media_id: str
+    url: str
+    original_name: str
+    mime: str
+    size: int
+    width: int | None
+    height: int | None
+    alt: str
+    created_at: str
+    used_in: list[str] = []
+
+
+class MediaPatch(BaseModel):
+    alt: str = Field(max_length=200)
 
 
 class PublishOut(BaseModel):

@@ -275,7 +275,7 @@ def crear_entrada(
     documents.create_document(DocumentCreate(
         title=titulo, slug=slug, content_type="DEV_BLOG", template_id=t.template_id,
         metadata_values={"excerpt": resumen.strip(), "canonical_tag": etiqueta.strip().lstrip("#").lower()},
-        canvas_blocks=text.to_blocks(markdown)), ctx.db, None)
+        canvas_blocks=text.to_blocks(markdown)), ctx.db, None, actor=f"agente: {ctx.actor}")
     return {"hecho": f"Borrador creado: {titulo}", "slug": slug, "estado": "BORRADOR"}
 
 
@@ -294,7 +294,8 @@ def editar_documento(
         raise ToolError("Este documento usa secciones de landing: edita su contenido en la consola. Aquí puedes cambiar título y datos.")
     blocks = text.to_blocks(markdown) if markdown is not None else d.canvas_blocks
     documents.update_document(d.document_id, DocumentUpdate(
-        title=titulo or d.title, slug=d.slug, metadata_values={**(d.metadata_values or {}), **(datos or {})}, canvas_blocks=blocks), ctx.db)
+        title=titulo or d.title, slug=d.slug, metadata_values={**(d.metadata_values or {}), **(datos or {})}, canvas_blocks=blocks), ctx.db,
+        actor=f"agente: {ctx.actor}")
     return {"hecho": f"Documento editado: {titulo or d.title}", "slug": d.slug, "estado": d.status}
 
 
@@ -366,7 +367,7 @@ def completar_tarea(ctx: Ctx, id: Annotated[str, Field(description="id de listar
 def publicar_documento(ctx: Ctx, slug: Slug, ignorar_observaciones: bool = False) -> dict:
     """Publica en el sitio. Hazlo solo si el usuario lo pidió."""
     d = _doc(ctx.db, slug)
-    documents.publish(d.document_id, PublishIn(override_review_warnings=ignorar_observaciones), ctx.db, None)
+    documents.publish(d.document_id, PublishIn(override_review_warnings=ignorar_observaciones), ctx.db, None, actor=f"agente: {ctx.actor}")
     return {"hecho": f"Publicado: {d.title}", "slug": d.slug}
 
 

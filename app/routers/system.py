@@ -10,7 +10,7 @@ from app.ids import iso, now_utc
 from app.models import Document, DocStatus, Project
 from app.routers.projects import project_out
 from app.schemas import DashboardOut, LoginIn, TokenOut
-from app.security import create_token, require_admin, require_build_token, verify_admin
+from app.security import create_token, require_admin, require_build_token, session_role, verify_user
 from app.services.documents import to_summary
 from app.services.insights import attention
 
@@ -24,15 +24,16 @@ def health():
 
 @router.post("/api/v1/auth/login", response_model=TokenOut, tags=["Sesión"], summary="Iniciar sesión")
 def login(body: LoginIn):
-    if not verify_admin(body.email, body.password):
+    role = verify_user(body.email, body.password)
+    if role is None:
         raise HTTPException(401, "Correo o contraseña incorrectos.")
-    token, expires = create_token(body.email.lower())
-    return {"access_token": token, "expires_in": expires}
+    token, expires = create_token(body.email.strip().lower(), role)
+    return {"access_token": token, "expires_in": expires, "role": role}
 
 
-@router.get("/api/v1/auth/me", tags=["Sesión"], summary="Usuario de la sesión")
-def me(user: str = Depends(require_admin)):
-    return {"email": user, "role": "admin"}
+@router.get("/api/v1/auth/me", tags=["Sesión"], summary="Usuario de la sesión y su rol")
+def me(session: dict = Depends(session_role)):
+    return {"email": session["sub"], "role": session["role"]}
 
 
 @router.get("/api/v1/dashboard", response_model=DashboardOut, tags=["Panel"], dependencies=[Depends(require_admin)],

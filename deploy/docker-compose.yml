@@ -19,9 +19,9 @@ services:
     <<: *base
     build: ../
     env_file: api.env
-    environment: { UVICORN_ROOT_PATH: /cms }
-    # Socket del modelo local (ver cms-ollama.socket). Vacío si el agente usa otro proveedor.
-    volumes: ["./run:/run/cms:ro"]
+    environment: { UVICORN_ROOT_PATH: /cms, MEDIA_DIR: /srv/media, MEDIA_URL: /cms/media/ }
+    # Socket del modelo local (ver cms-ollama.socket) y la biblioteca de imágenes.
+    volumes: ["./run:/run/cms:ro", "media:/srv/media"]
     mem_limit: 384m
     depends_on: { db: { condition: service_healthy } }
     healthcheck:
@@ -42,6 +42,7 @@ services:
     volumes:
       - ../../cms-web/deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - site:/srv/site:ro
+      - media:/srv/media:ro
     mem_limit: 64m
     depends_on: [api, builder]
-volumes: { db: {}, site: {} }
+volumes: { db: {}, site: {}, media: {} }

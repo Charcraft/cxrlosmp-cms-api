@@ -14,34 +14,38 @@ from starlette.routing import Route
 
 from app import mcp_server
 from app.config import settings
-from app.db import Base, SessionLocal, engine
-from app.routers import agent, business, documents, projects, public, system, templates
+from app.db import Base, SessionLocal, add_missing_columns, engine
+from app.routers import agent, business, documents, library, projects, public, system, templates
 from app.seed import seed_if_empty
-from app.services import monitor
+from app.services import monitor, publishing
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     Base.metadata.create_all(engine)
+    add_missing_columns()
     with SessionLocal() as db:
         seed_if_empty(db)
     watcher = asyncio.create_task(monitor.loop()) if settings.monitor_minutes else None
+    scheduler = asyncio.create_task(publishing.loop())  # publica lo programado cuando llega su hora
     async with mcp_server.endpoint.new_manager().run():
         yield
+    scheduler.cancel()
     if watcher:
         watcher.cancel()
 
 
 app = FastAPI(
     title="CXRLOSMP CMS — cms-core-api",
-    version="1.1.0",
+    version="1.2.0",
     summary="Plantillas, documentos por bloques, ciclo editorial, negocios y proyectos.",
     lifespan=lifespan,
     openapi_tags=[
         {"name": "Sesión", "description": "Inicio de sesión del administrador (JWT)."},
         {"name": "Panel", "description": "Resumen para la consola."},
         {"name": "Plantillas", "description": "Estructura, contrato de metadatos y política de edición."},
-        {"name": "Documentos", "description": "Blog, landing y CV: lienzo por bloques y ciclo editorial."},
+        {"name": "Documentos", "description": "Blog, landing y CV: lienzo por bloques, ciclo editorial, historial de versiones y publicación programada."},
+        {"name": "Medios", "description": "Biblioteca de imágenes: subir, describir (texto alternativo) y borrar las que no se usan."},
         {"name": "Negocios y proyectos", "description": "Lo que construyes y despliegas; la landing muestra los destacados."},
         {"name": "Pipeline estático", "description": "Lectura de publicaciones para compilar los sitios (token de servicio)."},
         {"name": "Estadísticas y negocio", "description": "Dinero, visitas, sitios y tareas. Solo datos registrados o medidos."},
@@ -71,6 +75,6 @@ async def validation_handler(_: Request, exc: RequestValidationError):
     return JSONResponse({"detail": "; ".join(messages)}, status_code=422)
 
 
-for router in (system.router, templates.router, documents.router, projects.router, business.router, business.ingest_router, public.router, agent.router):
+for router in (system.router, templates.router, documents.router, library.router, library.files_router, projects.router, business.router, business.ingest_router, public.router, agent.router):
     app.include_router(router)
 app.router.routes.append(Route("/mcp", endpoint=mcp_server.endpoint))

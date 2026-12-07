@@ -3,7 +3,7 @@
   "info": {
     "title": "CXRLOSMP CMS — cms-core-api",
     "summary": "Plantillas, documentos por bloques, ciclo editorial, negocios y proyectos.",
-    "version": "1.1.0"
+    "version": "1.2.0"
   },
   "paths": {
     "/health": {
@@ -71,7 +71,7 @@
         "tags": [
           "Sesión"
         ],
-        "summary": "Usuario de la sesión",
+        "summary": "Usuario de la sesión y su rol",
         "operationId": "me_api_v1_auth_me_get",
         "responses": {
           "200": {
@@ -485,8 +485,40 @@
                   "type": "null"
                 }
               ],
+              "description": "Busca en título y slug.",
               "title": "Q"
-            }
+            },
+            "description": "Busca en título y slug."
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Etiqueta principal (canonical_tag) del blog.",
+              "title": "Tag"
+            },
+            "description": "Etiqueta principal (canonical_tag) del blog."
+          },
+          {
+            "name": "scheduled",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Solo los que tienen publicación programada.",
+              "default": false,
+              "title": "Scheduled"
+            },
+            "description": "Solo los que tienen publicación programada."
           },
           {
             "name": "cursor",
@@ -1043,6 +1075,273 @@
         }
       }
     },
+    "/api/v1/documents/{document_id}/schedule": {
+      "post": {
+        "tags": [
+          "Documentos"
+        ],
+        "summary": "Programar la publicación",
+        "description": "Valida ahora (contrato de metadatos y revisión) y deja que el planificador publique a la hora indicada.",
+        "operationId": "schedule_api_v1_documents__document_id__schedule_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Documentos"
+        ],
+        "summary": "Cancelar la publicación programada",
+        "operationId": "unschedule_api_v1_documents__document_id__schedule_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{document_id}/versions": {
+      "get": {
+        "tags": [
+          "Documentos"
+        ],
+        "summary": "Historial de versiones",
+        "operationId": "versions_api_v1_documents__document_id__versions_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VersionSummary"
+                  },
+                  "title": "Response Versions Api V1 Documents  Document Id  Versions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{document_id}/versions/{number}": {
+      "get": {
+        "tags": [
+          "Documentos"
+        ],
+        "summary": "Ver una versión",
+        "operationId": "version_api_v1_documents__document_id__versions__number__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{document_id}/versions/{number}/restore": {
+      "post": {
+        "tags": [
+          "Documentos"
+        ],
+        "summary": "Restaurar una versión",
+        "description": "Copia el contenido de esa versión al documento y lo guarda como una versión nueva (no borra nada).",
+        "operationId": "restore_api_v1_documents__document_id__versions__number__restore_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/documents/{document_id}/metrics": {
       "get": {
         "tags": [
@@ -1074,6 +1373,290 @@
                 "schema": {
                   "$ref": "#/components/schemas/MetricsOut"
                 }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/media": {
+      "get": {
+        "tags": [
+          "Medios"
+        ],
+        "summary": "Listar la biblioteca de imágenes",
+        "operationId": "list_media_api_v1_media_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MediaOut"
+                  },
+                  "title": "Response List Media Api V1 Media Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Medios"
+        ],
+        "summary": "Subir una imagen",
+        "description": "El cuerpo es el archivo tal cual (sin formulario). PNG, JPG, WebP o GIF; máximo MEDIA_MAX_MB.",
+        "operationId": "upload_media_api_v1_media_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 160,
+              "title": "Name"
+            }
+          },
+          {
+            "name": "alt",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "default": "",
+              "title": "Alt"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/gif": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/media/{media_id}": {
+      "patch": {
+        "tags": [
+          "Medios"
+        ],
+        "summary": "Cambiar el texto alternativo",
+        "operationId": "patch_media_api_v1_media__media_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "media_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Media Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MediaPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Medios"
+        ],
+        "summary": "Borrar una imagen sin usar",
+        "operationId": "delete_media_api_v1_media__media_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "media_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Media Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tags": {
+      "get": {
+        "tags": [
+          "Documentos"
+        ],
+        "summary": "Etiquetas del blog con cuántas entradas tiene cada una",
+        "operationId": "tags_api_v1_tags_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/insights/summary": {
+      "get": {
+        "tags": [
+          "Estadísticas y negocio"
+        ],
+        "summary": "Resumen en palabras: qué pasó y qué hacer",
+        "operationId": "insights_summary_api_v1_insights_summary_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 1,
+              "default": 7,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },
@@ -2661,6 +3244,17 @@
               }
             ],
             "title": "Published At"
+          },
+          "scheduled_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled At"
           }
         },
         "type": "object",
@@ -2737,6 +3331,28 @@
               }
             ],
             "title": "Published At"
+          },
+          "scheduled_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled At"
+          },
+          "tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tag"
           }
         },
         "type": "object",
@@ -3058,6 +3674,95 @@
           "password"
         ],
         "title": "LoginIn"
+      },
+      "MediaOut": {
+        "properties": {
+          "media_id": {
+            "type": "string",
+            "title": "Media Id"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "original_name": {
+            "type": "string",
+            "title": "Original Name"
+          },
+          "mime": {
+            "type": "string",
+            "title": "Mime"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "alt": {
+            "type": "string",
+            "title": "Alt"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "used_in": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Used In",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "media_id",
+          "url",
+          "original_name",
+          "mime",
+          "size",
+          "width",
+          "height",
+          "alt",
+          "created_at"
+        ],
+        "title": "MediaOut"
+      },
+      "MediaPatch": {
+        "properties": {
+          "alt": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Alt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "alt"
+        ],
+        "title": "MediaPatch"
       },
       "MetricsOut": {
         "properties": {
@@ -3505,6 +4210,26 @@
         ],
         "title": "ReviewSubmitted"
       },
+      "ScheduleIn": {
+        "properties": {
+          "publish_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Publish At",
+            "description": "Fecha y hora (con zona) en que se publicará sola."
+          },
+          "override_review_warnings": {
+            "type": "boolean",
+            "title": "Override Review Warnings",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "publish_at"
+        ],
+        "title": "ScheduleIn"
+      },
       "TaskIn": {
         "properties": {
           "title": {
@@ -3791,6 +4516,11 @@
           "expires_in": {
             "type": "integer",
             "title": "Expires In"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "default": "admin"
           }
         },
         "type": "object",
@@ -3865,6 +4595,110 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VersionOut": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "actor": {
+            "type": "string",
+            "title": "Actor"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DocStatus"
+          },
+          "blocks": {
+            "type": "integer",
+            "title": "Blocks"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "metadata_values": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Metadata Values"
+          },
+          "canvas_blocks": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Canvas Blocks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "reason",
+          "actor",
+          "title",
+          "status",
+          "blocks",
+          "created_at",
+          "slug",
+          "metadata_values",
+          "canvas_blocks"
+        ],
+        "title": "VersionOut"
+      },
+      "VersionSummary": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "actor": {
+            "type": "string",
+            "title": "Actor"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DocStatus"
+          },
+          "blocks": {
+            "type": "integer",
+            "title": "Blocks"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "reason",
+          "actor",
+          "title",
+          "status",
+          "blocks",
+          "created_at"
+        ],
+        "title": "VersionSummary"
       }
     },
     "securitySchemes": {
@@ -3889,7 +4723,11 @@
     },
     {
       "name": "Documentos",
-      "description": "Blog, landing y CV: lienzo por bloques y ciclo editorial."
+      "description": "Blog, landing y CV: lienzo por bloques, ciclo editorial, historial de versiones y publicación programada."
+    },
+    {
+      "name": "Medios",
+      "description": "Biblioteca de imágenes: subir, describir (texto alternativo) y borrar las que no se usan."
     },
     {
       "name": "Negocios y proyectos",

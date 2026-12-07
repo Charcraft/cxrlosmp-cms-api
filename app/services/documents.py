@@ -103,6 +103,7 @@ def to_out(doc: Document) -> dict[str, Any]:
         "latest_review": doc.latest_review,
         "updated_at": iso(doc.updated_at),
         "published_at": iso(doc.published_at),
+        "scheduled_at": iso(doc.scheduled_at),
     }
 
 
@@ -115,4 +116,6 @@ def to_summary(doc: Document) -> dict[str, Any]:
         "status": doc.status,
         "updated_at": iso(doc.updated_at),
         "published_at": iso(doc.published_at),
+        "scheduled_at": iso(doc.scheduled_at),
+        "tag": (doc.metadata_values or {}).get("canonical_tag"),
     }

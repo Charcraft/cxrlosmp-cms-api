@@ -50,6 +50,8 @@ pytest -q
 | `BUILD_TOKEN` | Token del pipeline estático para leer la instantánea |
 | `AGENT_TOKEN` | Token del agente experto para el callback de revisión |
 | `PIPELINE_HOOK_URL` | Webhook del pipeline (Vercel/Netlify deploy hook). Vacío = no se llama |
+| `DEMO_EMAIL` / `DEMO_PASSWORD_HASH` | Cuenta de **solo lectura** (rol `lector`): ve toda la consola, cualquier cambio responde 403. Vacías = desactivada |
+| `MEDIA_DIR` / `MEDIA_URL` / `MEDIA_MAX_MB` | Biblioteca de imágenes: carpeta, ruta pública (nginx sirve `/cms/media/`) y tamaño máximo (5 MB) |
 | `INGEST_TOKEN` | Token con el que un negocio conectado entrega sus datos. Vacío = desactivado |
 | `CMS_TIMEZONE` | Zona horaria de las estadísticas (`America/Mexico_City`) |
 | `MONITOR_MINUTES` | Cada cuánto se revisan los sitios y GitHub. `0` = apagado |

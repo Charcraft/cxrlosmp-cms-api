@@ -30,6 +30,13 @@ class Settings:
     build_token: str = os.getenv("BUILD_TOKEN", "dev-build-token")
     agent_token: str = os.getenv("AGENT_TOKEN", "dev-agent-token")
     pipeline_hook_url: str = os.getenv("PIPELINE_HOOK_URL", "")
+    # Cuenta de solo lectura para mostrar la consola (p. ej. al profesor). Vacía = desactivada.
+    demo_email: str = os.getenv("DEMO_EMAIL", "")
+    demo_password_hash: str = os.getenv("DEMO_PASSWORD_HASH", "")
+    # Biblioteca de medios: carpeta de archivos y ruta pública con la que se sirven.
+    media_dir: str = os.getenv("MEDIA_DIR", "./media")
+    media_url: str = os.getenv("MEDIA_URL", "/cms/media/")
+    media_max_mb: int = int(os.getenv("MEDIA_MAX_MB", "5"))
     # Integraciones que entregan pagos y pedidos (POST /api/v1/ingest/{slug}). Vacío = desactivado.
     ingest_token: str = os.getenv("INGEST_TOKEN", "")
     timezone: str = os.getenv("CMS_TIMEZONE", "America/Mexico_City")

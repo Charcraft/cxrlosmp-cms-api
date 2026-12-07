@@ -79,6 +79,43 @@ class Document(Base):
     latest_review: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Publicación programada: el planificador la publica sola cuando llega la hora.
+    scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    scheduled_override: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+
+
+class DocumentVersion(Base):
+    """Copia de un documento antes de cada cambio. Permite ver el historial y restaurar."""
+
+    __tablename__ = "document_versions"
+
+    version_id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid7)
+    document_id: Mapped[str] = mapped_column(String(36), index=True)
+    number: Mapped[int] = mapped_column(Integer)
+    reason: Mapped[str] = mapped_column(String(40))  # edición | publicación | restauración
+    actor: Mapped[str] = mapped_column(String(120))
+    title: Mapped[str] = mapped_column(String(160))
+    slug: Mapped[str] = mapped_column(String(120))
+    status: Mapped[str] = mapped_column(String(20))
+    metadata_values: Mapped[dict] = mapped_column(JSON, default=dict)
+    canvas_blocks: Mapped[list] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+class Media(Base):
+    """Imagen subida a la biblioteca. El archivo vive en MEDIA_DIR y nginx lo sirve en /cms/media/."""
+
+    __tablename__ = "media"
+
+    media_id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid7)
+    filename: Mapped[str] = mapped_column(String(80), unique=True)
+    original_name: Mapped[str] = mapped_column(String(160))
+    mime: Mapped[str] = mapped_column(String(40))
+    size: Mapped[int] = mapped_column(Integer)
+    width: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    height: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    alt: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
 
 class Project(Base):
